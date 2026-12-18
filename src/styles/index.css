@@ -59,6 +59,11 @@ body,
   *::after {
     cursor: none !important;
   }
+
+  /* Prevent CSS transform transition from fighting rAF magnetic cursor transforms */
+  [data-magnetic].is-magnetized {
+    transition-property: background-color, border-color, color, box-shadow, opacity !important;
+  }
 }
 
 /* ==========================================================================
@@ -603,8 +608,719 @@ body,
 }
 
 /* ==========================================================================
-   3. PROJECTS — JANSETU MULTIVERSE (#4A080F Primary Background)
+   3. PROJECTS — COMPACT SINGLE-SCREEN SLIDING CARDS (JANSETU & VESH)
    ========================================================================== */
+.work-viewport-fit {
+  padding-top: clamp(3.25rem, 6vh, 4.75rem);
+  padding-bottom: clamp(3rem, 5.5vh, 4.25rem);
+}
+
+.projects-carousel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.35rem;
+}
+
+.compact-eyebrow {
+  margin-bottom: 0.35rem;
+}
+
+.compact-section-heading {
+  font-size: clamp(1.75rem, 3vw, 2.35rem);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--text-main);
+}
+
+.carousel-controls-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+}
+
+.project-Quick-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.28rem;
+  border-radius: 999px;
+  background: var(--deep-surface);
+  border: 1px solid var(--burgundy-border);
+}
+
+.project-switch-pill {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.79rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.42rem 0.92rem;
+  border-radius: 999px;
+  transition:
+    background-color 0.22s ease,
+    color 0.22s ease;
+}
+
+.project-switch-pill:hover {
+  background: var(--wine-surface);
+  color: var(--text-main);
+}
+
+.project-switch-pill.is-active {
+  background: var(--text-main);
+  color: var(--deep-burgundy);
+  font-weight: 600;
+}
+
+.switch-pill-num {
+  font-size: 0.7rem;
+  font-weight: 700;
+  opacity: 0.75;
+}
+
+.carousel-arrows {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.carousel-arrow-btn {
+  appearance: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--accent-red);
+  background: var(--wine-surface);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  font-size: 0.92rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.carousel-arrow-btn:hover:not(:disabled) {
+  background: var(--text-main);
+  border-color: var(--text-main);
+  color: var(--deep-burgundy);
+}
+
+.carousel-arrow-btn:disabled {
+  opacity: 0.35;
+}
+
+.carousel-counter {
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--soft-rose);
+  min-width: 50px;
+  text-align: center;
+}
+
+/* Horizontal Scroll-Snap Sliding Cards Track — Next Card Peeks Cleanly on Right */
+.projects-slider-track {
+  display: flex;
+  align-items: stretch;
+  gap: 1.35rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  padding: 0.2rem 0.1rem 0.65rem;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.projects-slider-track::-webkit-scrollbar {
+  display: none;
+}
+
+.projects-slider-track.is-dragging {
+  scroll-snap-type: none;
+  scroll-behavior: auto;
+  user-select: none;
+}
+
+.project-slide-card {
+  flex: 0 0 min(84%, 890px);
+  max-width: min(84%, 890px);
+  scroll-snap-align: start;
+  border-radius: 18px;
+  border: 1px solid var(--burgundy-border);
+  background: linear-gradient(
+    165deg,
+    rgba(143, 23, 40, 0.28) 0%,
+    rgba(42, 5, 9, 0.9) 45%,
+    rgba(42, 5, 9, 0.97) 100%
+  );
+  box-shadow: var(--shadow-burgundy);
+  padding: 1.45rem 1.75rem 1.25rem;
+  opacity: 0.6;
+  transition:
+    opacity 0.3s ease,
+    border-color 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+.project-slide-card.is-active-card {
+  opacity: 1;
+  border-color: var(--accent-red);
+  box-shadow:
+    0 20px 50px rgba(20, 1, 4, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.compact-card-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 0.95rem;
+}
+
+.compact-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.compact-meta-topline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+
+.card-number-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--text-main);
+  background: var(--wine-surface);
+  border: 1px solid var(--accent-red);
+  padding: 0.16rem 0.58rem;
+  border-radius: 999px;
+}
+
+.compact-category {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--soft-rose);
+}
+
+.compact-dot {
+  color: var(--soft-rose);
+  opacity: 0.65;
+}
+
+.compact-event-tag {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  opacity: 0.85;
+}
+
+.compact-project-title {
+  font-size: clamp(1.5rem, 2.5vw, 2.05rem);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--text-main);
+}
+
+.compact-title-sub {
+  font-size: clamp(0.98rem, 1.45vw, 1.18rem);
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.compact-card-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.compact-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 36px;
+  padding: 0 1rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.compact-link-solid {
+  background: var(--text-main);
+  color: var(--deep-burgundy);
+  border: 1px solid var(--text-main);
+}
+
+.compact-link-solid:hover {
+  background: var(--text-secondary);
+}
+
+.compact-link-ghost {
+  background: var(--wine-surface);
+  color: var(--text-main);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+}
+
+.compact-link-ghost:hover {
+  background: var(--wine-red);
+}
+
+.compact-status-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 0.85rem;
+  border-radius: 999px;
+  border: 1px dashed var(--accent-red);
+  background: rgba(143, 23, 40, 0.2);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+/* In-Card Sub-Navigation Tabs */
+.in-card-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--burgundy-border);
+}
+
+.in-card-tab-btn {
+  appearance: none;
+  border: 1px solid var(--burgundy-border);
+  background: rgba(42, 5, 9, 0.45);
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.76rem;
+  font-weight: 500;
+  padding: 0.38rem 0.88rem;
+  border-radius: 999px;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.in-card-tab-btn:hover {
+  background: var(--wine-surface);
+  color: var(--text-main);
+}
+
+.in-card-tab-btn.is-active {
+  background: var(--wine-red);
+  border-color: var(--text-main);
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+/* Compact Fixed-Footprint Card Body */
+.compact-card-body {
+  min-height: 245px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.compact-two-col {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 1.35rem;
+  align-items: stretch;
+}
+
+.compact-narrative-stack {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.95rem;
+}
+
+.compact-subhead {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--soft-rose);
+  margin-bottom: 0.3rem;
+}
+
+.compact-copy {
+  font-size: 0.88rem;
+  line-height: 1.58;
+  color: var(--text-secondary);
+}
+
+/* Compact Interactive Map / VESH Widget Box */
+.compact-widget-box {
+  border: 1px solid var(--burgundy-border);
+  background: var(--deep-burgundy);
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.compact-widget-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0.55rem 0.85rem;
+  background: var(--wine-surface);
+  border-bottom: 1px solid var(--burgundy-border);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-main);
+}
+
+.widget-hint {
+  color: var(--soft-rose);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.compact-map-svg {
+  display: block;
+  width: 100%;
+  max-height: 132px;
+  background: var(--deep-burgundy);
+}
+
+.compact-widget-foot {
+  padding: 0.58rem 0.85rem;
+  border-top: 1px solid var(--burgundy-border);
+  background: rgba(143, 23, 40, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+}
+
+.widget-foot-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.66rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--soft-rose);
+}
+
+.compact-widget-foot strong {
+  font-size: 0.83rem;
+  color: var(--text-main);
+}
+
+.widget-foot-sub {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+
+/* Compact Workflow & Highlights Grids */
+.compact-workflow-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.compact-four-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.compact-step-box {
+  padding: 0.75rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid var(--burgundy-border);
+  background: rgba(42, 5, 9, 0.45);
+}
+
+.compact-step-num {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--soft-rose);
+  margin-bottom: 0.25rem;
+}
+
+.compact-step-box h5 {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-main);
+  margin-bottom: 0.28rem;
+}
+
+.compact-step-box p {
+  font-size: 0.76rem;
+  line-height: 1.48;
+  color: var(--text-secondary);
+}
+
+.compact-mapping-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.mapping-mini-pill {
+  font-size: 0.74rem;
+  line-height: 1.42;
+  color: var(--text-secondary);
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--burgundy-border);
+  background: rgba(143, 23, 40, 0.14);
+}
+
+.mapping-mini-pill strong {
+  color: var(--text-main);
+}
+
+.compact-eco-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  align-content: center;
+}
+
+.compact-eco-cell {
+  padding: 0.65rem 0.8rem;
+  border-radius: 9px;
+  border: 1px solid var(--burgundy-border);
+  background: rgba(42, 5, 9, 0.48);
+  display: flex;
+  flex-direction: column;
+  gap: 0.14rem;
+}
+
+.compact-eco-cell strong {
+  font-size: 0.84rem;
+  color: var(--text-main);
+}
+
+.compact-eco-cell span {
+  font-size: 0.74rem;
+  line-height: 1.38;
+  color: var(--text-secondary);
+}
+
+/* VESH Compact Preset & Highlights */
+.mini-preset-pills {
+  display: inline-flex;
+  gap: 0.28rem;
+  flex-wrap: wrap;
+}
+
+.mini-preset-btn {
+  appearance: none;
+  border: 1px solid var(--burgundy-border);
+  background: rgba(42, 5, 9, 0.55);
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.66rem;
+  font-weight: 500;
+  padding: 0.2rem 0.52rem;
+  border-radius: 999px;
+}
+
+.mini-preset-btn.is-active {
+  background: var(--text-main);
+  border-color: var(--text-main);
+  color: var(--deep-burgundy);
+  font-weight: 700;
+}
+
+.compact-vesh-list {
+  padding: 0.6rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.compact-vesh-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--burgundy-border);
+  background: rgba(143, 23, 40, 0.14);
+}
+
+.vesh-slot-mini {
+  display: block;
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--soft-rose);
+}
+
+.compact-vesh-row strong {
+  font-size: 0.81rem;
+  color: var(--text-main);
+}
+
+.vesh-tag-mini {
+  font-size: 0.68rem;
+  color: var(--text-secondary);
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--burgundy-border);
+  background: rgba(42, 5, 9, 0.65);
+  white-space: nowrap;
+}
+
+.compact-highlights-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.compact-highlight-cell {
+  padding: 0.85rem 0.95rem;
+  border-radius: 10px;
+  border: 1px solid var(--burgundy-border);
+  background: rgba(42, 5, 9, 0.48);
+}
+
+.compact-highlight-cell p {
+  font-size: 0.82rem;
+  line-height: 1.48;
+  color: var(--text-main);
+}
+
+/* Compact Always-Visible Card Footer */
+.compact-card-footer {
+  margin-top: auto;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--burgundy-border);
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.footer-stack-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--soft-rose);
+}
+
+.compact-tech-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.mini-tech-pill {
+  font-size: 0.73rem;
+  font-weight: 500;
+  color: var(--text-main);
+  padding: 0.2rem 0.62rem;
+  border-radius: 999px;
+  background: rgba(143, 23, 40, 0.28);
+  border: 1px solid var(--burgundy-border);
+}
+
+/* Carousel Bottom Dots & Swipe Prompt */
+.carousel-footer-nav {
+  margin-top: 0.85rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.carousel-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.carousel-dot {
+  appearance: none;
+  border: none;
+  height: 7px;
+  width: 22px;
+  border-radius: 999px;
+  background: rgba(169, 44, 60, 0.42);
+  transition:
+    width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.28s ease;
+}
+
+.carousel-dot.is-active {
+  width: 44px;
+  background: var(--text-main);
+}
+
+.swipe-prompt-btn {
+  appearance: none;
+  border: 1px solid var(--burgundy-border);
+  background: var(--wine-surface);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  font-size: 0.79rem;
+  font-weight: 500;
+  padding: 0.42rem 0.98rem;
+  border-radius: 999px;
+  transition:
+    background-color 0.22s ease,
+    border-color 0.22s ease,
+    color 0.22s ease;
+}
+
+.swipe-prompt-btn:hover {
+  background: var(--text-main);
+  border-color: var(--text-main);
+  color: var(--deep-burgundy);
+}
+
 .section-header-row {
   display: flex;
   align-items: flex-end;
@@ -918,45 +1634,97 @@ body,
 }
 
 /* ==========================================================================
-   4. RESUME SECTION (#700D19 Secondary Bg + #2A0509 Deep Burgundy Sheet)
+   4. RESUME SECTION — COMPACT SINGLE-SCREEN RECRUITER UX
    ========================================================================== */
+.resume-viewport-fit {
+  padding-top: clamp(3.5rem, 6vh, 4.75rem);
+  padding-bottom: clamp(3.25rem, 5.5vh, 4.5rem);
+}
+
 .resume-layout {
   display: grid;
-  grid-template-columns: 0.78fr 1.22fr;
-  gap: clamp(2.5rem, 5vw, 4.5rem);
+  grid-template-columns: 0.62fr 1.38fr;
+  gap: clamp(2rem, 3.8vw, 3.25rem);
   align-items: start;
 }
 
+.resume-sidebar {
+  position: sticky;
+  top: 5.5rem;
+}
+
 .resume-lead {
-  font-size: 1.02rem;
-  line-height: 1.7;
+  font-size: 0.94rem;
+  line-height: 1.62;
   color: var(--text-secondary);
-  margin: 1.15rem 0 2rem;
+  margin: 0.85rem 0 1.4rem;
+}
+
+.resume-quick-facts {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--burgundy-border);
+  margin-bottom: 1.5rem;
+}
+
+.quick-fact-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.62rem 0;
+  border-bottom: 1px solid var(--burgundy-border);
+  font-size: 0.82rem;
+}
+
+.quick-fact-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--soft-rose);
+}
+
+.quick-fact-value {
+  font-weight: 500;
+  color: var(--text-main);
+  text-align: right;
 }
 
 .resume-actions {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 0.85rem;
-  margin-bottom: 1.5rem;
+  gap: 0.7rem;
 }
 
-.resume-config-note {
-  font-size: 0.8rem;
-  color: var(--soft-rose);
+.resume-newtab-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-decoration: none;
+  padding: 0.45rem 0.25rem;
+  margin-top: 0.25rem;
+  border-bottom: 1px solid transparent;
+  transition:
+    color 0.2s ease,
+    border-color 0.2s ease;
 }
 
-.resume-config-note code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.76rem;
+.resume-newtab-link:hover {
   color: var(--text-main);
+  border-bottom-color: var(--text-main);
 }
 
+/* Compact Single-Screen One-Page CV Sheet */
 .resume-paper-sheet {
   background-color: var(--deep-burgundy);
   color: var(--text-secondary);
-  border-radius: 14px;
-  padding: clamp(1.85rem, 3.5vw, 2.75rem);
+  border-radius: 16px;
+  padding: clamp(1.35rem, 2.4vw, 1.9rem);
   border: 1px solid var(--accent-red);
   box-shadow: var(--shadow-burgundy);
 }
@@ -965,32 +1733,39 @@ body,
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 1.25rem;
+  gap: 1rem;
   flex-wrap: wrap;
-  padding-bottom: 1.15rem;
+  padding-bottom: 0.85rem;
   border-bottom: 1.5px solid var(--wine-red);
 }
 
 .sheet-name {
-  font-size: 1.55rem;
+  font-size: 1.4rem;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--text-main);
 }
 
 .sheet-headline {
-  font-size: 0.88rem;
+  font-size: 0.83rem;
   font-weight: 500;
   color: var(--soft-rose);
-  margin-top: 0.2rem;
+  margin-top: 0.14rem;
 }
 
 .sheet-contacts {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 0.22rem;
-  font-size: 0.78rem;
+  gap: 0.2rem;
+  font-size: 0.77rem;
+}
+
+.sheet-social-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  color: var(--soft-rose);
 }
 
 .sheet-contacts a {
@@ -1005,24 +1780,31 @@ body,
   border-bottom-color: var(--text-main);
 }
 
+.sheet-top-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.35rem;
+  padding-top: 0.85rem;
+}
+
 .sheet-section {
-  padding-top: 1.05rem;
+  padding-top: 0.9rem;
 }
 
 .sheet-sec-title {
-  font-size: 0.7rem;
+  font-size: 0.67rem;
   font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--text-main);
-  padding-bottom: 0.35rem;
-  margin-bottom: 0.55rem;
+  padding-bottom: 0.28rem;
+  margin-bottom: 0.45rem;
   border-bottom: 1px solid var(--burgundy-hairline);
 }
 
 .sheet-text {
-  font-size: 0.85rem;
-  line-height: 1.58;
+  font-size: 0.8rem;
+  line-height: 1.52;
   color: var(--text-secondary);
 }
 
@@ -1030,9 +1812,9 @@ body,
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 0.75rem;
+  gap: 0.5rem;
   flex-wrap: wrap;
-  font-size: 0.88rem;
+  font-size: 0.82rem;
   color: var(--text-main);
 }
 
@@ -1041,28 +1823,50 @@ body,
 }
 
 .sheet-date {
-  font-size: 0.8rem;
+  font-size: 0.74rem;
   font-weight: 600;
   color: var(--soft-rose);
 }
 
 .sheet-subtext {
-  font-size: 0.83rem;
-  line-height: 1.5;
+  font-size: 0.78rem;
+  line-height: 1.44;
   color: var(--text-secondary);
-  margin-top: 0.15rem;
+  margin-top: 0.14rem;
 }
 
-.sheet-muted {
-  font-weight: 500;
+.sheet-projects-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.95rem;
+}
+
+.sheet-project-card {
+  padding: 0.78rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid var(--burgundy-border);
+  background: rgba(143, 23, 40, 0.14);
+}
+
+.sheet-proj-name {
+  font-size: 0.83rem;
+  line-height: 1.3;
+}
+
+.sheet-proj-cat {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
   color: var(--soft-rose);
+  margin-top: 0.16rem;
 }
 
 .sheet-inline-link {
-  font-size: 0.78rem;
+  font-size: 0.73rem;
   font-weight: 600;
   color: var(--text-main);
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .sheet-inline-link:hover {
@@ -1070,32 +1874,109 @@ body,
 }
 
 .sheet-meta-italic {
-  font-size: 0.8rem;
-  color: var(--soft-rose);
-  margin: 0.18rem 0 0.45rem;
+  font-size: 0.73rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+  opacity: 0.86;
+  margin: 0.22rem 0 0.4rem;
 }
 
 .sheet-bullets {
-  padding-left: 1.1rem;
+  padding-left: 0.95rem;
   display: flex;
   flex-direction: column;
-  gap: 0.28rem;
-  font-size: 0.83rem;
-  line-height: 1.52;
+  gap: 0.22rem;
+  font-size: 0.77rem;
+  line-height: 1.45;
   color: var(--text-secondary);
 }
 
-.sheet-skills-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  font-size: 0.83rem;
-  line-height: 1.5;
+.sheet-skills-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.32rem 1.25rem;
+  font-size: 0.78rem;
+  line-height: 1.46;
   color: var(--text-secondary);
 }
 
 .sheet-skill-line strong {
   color: var(--text-main);
+}
+
+/* In-Page PDF Preview Modal */
+.pdf-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(22, 2, 5, 0.82);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(1rem, 3vw, 2.25rem);
+}
+
+.pdf-modal-frame {
+  width: min(920px, 100%);
+  height: min(88vh, 860px);
+  background: var(--deep-burgundy);
+  border: 1px solid var(--accent-red);
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.65);
+}
+
+.pdf-modal-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.75rem 1.15rem;
+  background: var(--wine-surface);
+  border-bottom: 1px solid var(--burgundy-border);
+}
+
+.pdf-modal-title {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.pdf-modal-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.pdf-modal-close {
+  appearance: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--burgundy-border);
+  background: rgba(42, 5, 9, 0.65);
+  color: var(--text-main);
+  font-size: 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pdf-modal-close:hover {
+  background: var(--text-main);
+  color: var(--deep-burgundy);
+}
+
+.pdf-modal-iframe {
+  flex: 1;
+  width: 100%;
+  border: none;
+  background: #ffffff;
 }
 
 /* ==========================================================================
@@ -1384,6 +2265,24 @@ body,
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .compact-two-col {
+    grid-template-columns: 1fr;
+  }
+
+  .compact-four-grid,
+  .compact-highlights-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .compact-mapping-bar {
+    grid-template-columns: 1fr;
+  }
+
+  .project-slide-card {
+    flex: 0 0 92%;
+    max-width: 92%;
+  }
+
   .ecosystem-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1391,6 +2290,16 @@ body,
   .skill-category-row {
     grid-template-columns: 1fr;
     gap: 0.85rem;
+  }
+
+  .resume-sidebar {
+    position: static;
+  }
+
+  .sheet-top-two-col,
+  .sheet-projects-two-col,
+  .sheet-skills-two-col {
+    grid-template-columns: 1fr;
   }
 
   .sheet-contacts {
@@ -1427,9 +2336,18 @@ body,
   }
 
   .workflow-grid,
+  .compact-four-grid,
+  .compact-highlights-grid,
+  .compact-eco-grid,
   .ecosystem-grid,
   .form-field-row {
     grid-template-columns: 1fr;
+  }
+
+  .project-slide-card {
+    flex: 0 0 96%;
+    max-width: 96%;
+    padding: 1.2rem 1.1rem;
   }
 
   .contact-channel-row {

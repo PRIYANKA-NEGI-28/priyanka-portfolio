@@ -9,7 +9,7 @@
 export const resumeConfig = {
   eyebrow: '04 / Curriculum Vitae',
   heading: 'Resume',
-  lead: 'A concise one-page overview of my academic background, technical stack, and featured AI & civic-tech project.',
+  lead: 'A concise one-page overview of my academic background, technical stack, and featured AI & full-stack projects.',
 
   // Editable file path relative to `public/` (or an external URL if hosted elsewhere):
   pdfPath: '/resume/Priyanka_Negi_Resume.pdf',
@@ -35,25 +35,36 @@ export const resumeConfig = {
       graduation: 'Expected May 2029',
     },
 
-    project: {
-      title: 'JanSetu Multiverse',
-      meta: 'Snapdragon Multiverse Hackathon · Qualcomm, Noida (24-Hour Hackathon)',
-      category: 'Civic Technology | AI | IoT',
-      githubUrl: 'https://github.com/PRIYANKA-NEGI-28/JANSETU-MULTIVERSE',
-      points: [
-        'Developed a civic issue reporting and public grievance management concept combining AI workflows, IoT sensing, and geospatial mapping.',
-        'Integrated Leaflet Maps to visualize geo-tagged civic issues alongside multilingual accessibility via Sarvam AI and edge capabilities with Qualcomm AI Hub.',
-        'Connected Arduino UNO and sensor inputs with a clean web interface for structured public grievance tracking.',
-      ],
-    },
+    projects: [
+      {
+        title: 'VESH',
+        category: 'AI · FashionTech · Full Stack — Personal Wardrobe & Styling Assistant',
+        meta: 'Independent Developer · React, Python, FastAPI, Gemini AI, MongoDB',
+        githubUrl: '',
+        points: [
+          'Built an AI wardrobe platform for automated clothing recognition, organisation, and saved looks.',
+          'Integrated Gemini AI & FastAPI for personalised, culture-aware outfit pairings (weather sync planned).',
+        ],
+      },
+      {
+        title: 'JanSetu Multiverse',
+        category: 'Civic Technology · AI · IoT — Public Grievance Platform',
+        meta: 'Snapdragon Multiverse Hackathon · Qualcomm, Noida (24-Hour Sprint)',
+        githubUrl: 'https://github.com/PRIYANKA-NEGI-28/JANSETU-MULTIVERSE',
+        points: [
+          'Built a civic issue reporting platform combining AI triage, Arduino UNO & IoT sensors, and mapping.',
+          'Integrated Leaflet Maps geo-pinning with Sarvam AI multilingual intake and Qualcomm AI Hub.',
+        ],
+      },
+    ],
 
     skillSummary: [
       { label: 'Frontend', value: 'HTML5, CSS3, JavaScript, React.js, React Router' },
-      { label: 'Backend & Database', value: 'Node.js, Express.js, MongoDB, Mongoose' },
-      { label: 'Programming & Tools', value: 'Python, Git, GitHub, Postman, VS Code' },
+      { label: 'Backend & Database', value: 'Python, FastAPI, Node.js, Express.js, MongoDB, Mongoose' },
+      { label: 'Tools', value: 'Git, GitHub, Postman, VS Code' },
       {
         label: 'AI & Design',
-        value: 'Generative AI, RAG, Prompt Engineering, AI Tools, UI/UX & Visual Design',
+        value: 'Gemini AI, Generative AI, RAG, Prompt Engineering, AI Tools, UI/UX & Visual Design',
       },
     ],
   },

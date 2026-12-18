@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 const TOTAL_FRAMES = 64;
 const TWO_PI = Math.PI * 2;
+const DEG_TO_RAD = Math.PI / 180;
 const SOURCE_WIDTH = 1920;
 const SOURCE_HEIGHT = 1080;
 const BG_HEX = '#2a0509';
@@ -17,6 +18,12 @@ const EXIT_DEADZONE_RATIO = 0.128;
 
 // Angular frame hysteresis (0.61 vs 0.50 half-step) eliminates boundary flicker
 const FRAME_HYSTERESIS = 0.61;
+
+// Short idle detection delay before smoothly returning gaze to neutral center.webp
+const POINTER_PAUSE_MS = 85; // Switch from fast active gain to soft follow-through deceleration
+const IDLE_DELAY_MS = 1100; // Delay after last pointer movement before returning to neutral
+const WAKE_MOVE_THRESHOLD_SQ = 6.25; // 2.5px movement threshold ignores stationary sensor noise
+const NEUTRAL_HANDOFF_RAD = 13 * DEG_TO_RAD; // Angle distance from frontal anchor to step onto center.webp
 
 // Duplicate ring indices that share identical extracted source frames (saves 7 fetches & ~58 MB RAM)
 const CANONICAL_FRAME_INDEX = (() => {
@@ -59,6 +66,29 @@ function shortestAngleDelta(current, target) {
 function circularFrameDistance(continuousIdx, discreteIdx) {
   const diff = Math.abs(continuousIdx - discreteIdx) % TOTAL_FRAMES;
   return diff > TOTAL_FRAMES * 0.5 ? TOTAL_FRAMES - diff : diff;
+}
+
+/**
+ * Selects the nearest frontal-facing anchor angle in the same quadrant as `angle`
+ * so transitioning into or out of `center.webp` steps smoothly through aligned frames
+ * without crossing octant seams or jumping 90 degrees in one frame.
+ */
+function getQuadrantFrontalAnchor(angle) {
+  const deg = (((angle * 180) / Math.PI) % 360 + 360) % 360; // [0, 360)
+  if (deg > 15 && deg <= 108) {
+    // Lower-right / bottom quadrant -> near-frontal downward gaze (frame ~15, F72)
+    return 84 * DEG_TO_RAD;
+  }
+  if (deg > 108 && deg <= 168) {
+    // Lower-left quadrant -> near-frontal lower-left gaze (frame ~21, F22)
+    return 120 * DEG_TO_RAD;
+  }
+  if (deg > 168 && deg <= 270) {
+    // Left / upper-left quadrant -> near-frontal upper-left gaze (frame ~46, F30)
+    return -102 * DEG_TO_RAD;
+  }
+  // Right / upper-right quadrant -> near-frontal upper-right gaze (frame ~50, F34)
+  return -78 * DEG_TO_RAD;
 }
 
 /**
@@ -173,13 +203,17 @@ export default function CharacterCanvas({ onReadyChange }) {
 
     syncStagePosition();
 
-    // Pointer state stored purely in mutable variables (zero React re-renders)
+    // Pointer & state machine ('neutral' | 'tracking' | 'returning')
     const pointer = {
       x: layout.vw * 0.5,
       y: layout.vh * 0.42,
+      lastActiveX: layout.vw * 0.5,
+      lastActiveY: layout.vh * 0.42,
+      lastMoveTime: 0,
       hasMoved: false,
     };
 
+    let mode = 'neutral';
     let isHeroVisible = true;
     let inDeadzone = true;
     let smoothedAngle = 0;
@@ -188,8 +222,15 @@ export default function CharacterCanvas({ onReadyChange }) {
     let lastDrawnBitmap = null;
     let lastTime = 0;
     let rafId = 0;
+    let idleTimerId = 0;
 
-    // Nearest loaded frame fallback prevents blank frames or stalls while background frames finish
+    const clearIdleTimer = () => {
+      if (idleTimerId) {
+        window.clearTimeout(idleTimerId);
+        idleTimerId = 0;
+      }
+    };
+
     const resolveDirectionalBitmap = (targetIdx) => {
       const direct = directionalBitmaps[targetIdx];
       if (direct) return direct;
@@ -200,6 +241,19 @@ export default function CharacterCanvas({ onReadyChange }) {
         if (ccw) return ccw;
       }
       return centerBitmap;
+    };
+
+    const angleToRingIndex = (angleRad, hysteresis) => {
+      const normalized = ((angleRad % TWO_PI) + TWO_PI) % TWO_PI;
+      const continuousIdx = (normalized / TWO_PI) * TOTAL_FRAMES;
+      const candidateIdx = Math.round(continuousIdx) % TOTAL_FRAMES;
+      if (
+        activeFrameIdx === -1 ||
+        circularFrameDistance(continuousIdx, activeFrameIdx) >= hysteresis
+      ) {
+        activeFrameIdx = candidateIdx;
+      }
+      return activeFrameIdx;
     };
 
     const render = (now) => {
@@ -231,60 +285,87 @@ export default function CharacterCanvas({ onReadyChange }) {
 
       if (!pointer.hasMoved) {
         inDeadzone = true;
+        mode = 'neutral';
       } else if (inDeadzone) {
         if (distSq > layout.exitDeadzoneSq) {
           inDeadzone = false;
         }
       } else if (distSq <= layout.enterDeadzoneSq) {
         inDeadzone = true;
+        mode = 'neutral';
+        clearIdleTimer();
       }
 
       let nextBitmap = centerBitmap;
       let needsAnotherFrame = false;
 
-      if (!inDeadzone) {
+      if (mode === 'tracking' && !inDeadzone) {
         const targetAngle = Math.atan2(dy, dx);
+
         if (!angleInitialized) {
-          smoothedAngle = targetAngle;
+          // Smoothly emerge from nearest frontal pose rather than jumping 90 deg on first frame
+          const anchor = getQuadrantFrontalAnchor(targetAngle);
+          smoothedAngle =
+            Math.abs(shortestAngleDelta(anchor, targetAngle)) > NEUTRAL_HANDOFF_RAD
+              ? anchor
+              : targetAngle;
           angleInitialized = true;
+          needsAnotherFrame = true;
         } else {
           const delta = shortestAngleDelta(smoothedAngle, targetAngle);
           const absDelta = Math.abs(delta);
+          const sinceMoveMs = now - pointer.lastMoveTime;
 
-          if (absDelta > 0.0025) {
-            // Adaptive low-latency gain: ultra-responsive on sweeps, calm on micro-tremors
-            const adaptiveBase =
-              absDelta < 0.06 ? 0.25 : Math.min(0.56, 0.34 + absDelta * 0.16);
-            const stepFactor = 1 - Math.pow(1 - adaptiveBase, dt / 16.667);
+          if (absDelta > 0.012) {
+            // Responsive tracking while pointer moves; gentle follow-through deceleration when pointer stops
+            let baseGain;
+            if (sinceMoveMs > POINTER_PAUSE_MS) {
+              baseGain = 0.14;
+            } else if (absDelta < 0.06) {
+              baseGain = 0.25;
+            } else {
+              baseGain = Math.min(0.54, 0.34 + absDelta * 0.16);
+            }
+
+            const stepFactor = 1 - Math.pow(1 - baseGain, dt / 16.667);
             smoothedAngle += delta * stepFactor;
-            needsAnotherFrame = Math.abs(delta * (1 - stepFactor)) > 0.0025;
+            needsAnotherFrame = Math.abs(delta * (1 - stepFactor)) > 0.012;
           } else {
             smoothedAngle = targetAngle;
           }
         }
 
-        const normalizedAngle = ((smoothedAngle % TWO_PI) + TWO_PI) % TWO_PI;
-        const continuousIdx = (normalizedAngle / TWO_PI) * TOTAL_FRAMES;
-        const candidateIdx = Math.round(continuousIdx) % TOTAL_FRAMES;
+        const idx = angleToRingIndex(smoothedAngle, FRAME_HYSTERESIS);
+        nextBitmap = resolveDirectionalBitmap(idx);
+      } else if (mode === 'returning' && !inDeadzone) {
+        // Smoothly rotate head back along quadrant-safe arc toward frontal alignment before center.webp
+        const frontalAnchor = getQuadrantFrontalAnchor(smoothedAngle);
+        const delta = shortestAngleDelta(smoothedAngle, frontalAnchor);
+        const absDelta = Math.abs(delta);
 
-        if (
-          activeFrameIdx === -1 ||
-          circularFrameDistance(continuousIdx, activeFrameIdx) >= FRAME_HYSTERESIS
-        ) {
-          activeFrameIdx = candidateIdx;
-        }
-
-        nextBitmap = resolveDirectionalBitmap(activeFrameIdx);
-      } else {
-        // Keep smoothedAngle aligned with cursor inside deadzone so exiting has zero delay or snap
-        if (distSq > 16) {
-          smoothedAngle = Math.atan2(dy, dx);
-          angleInitialized = true;
+        if (absDelta > NEUTRAL_HANDOFF_RAD) {
+          const returnStep = 1 - Math.pow(1 - 0.13, dt / 16.667);
+          smoothedAngle += delta * returnStep;
+          const idx = angleToRingIndex(smoothedAngle, 0.52);
+          nextBitmap = resolveDirectionalBitmap(idx);
+          needsAnotherFrame = true;
+        } else {
+          // Head is now frontally aligned — settle cleanly onto neutral eye-contact frame
+          mode = 'neutral';
+          angleInitialized = false;
           activeFrameIdx = -1;
+          nextBitmap = centerBitmap;
+          needsAnotherFrame = false;
         }
+      } else {
+        // Neutral eye-contact state (center.webp)
+        mode = 'neutral';
+        activeFrameIdx = -1;
+        angleInitialized = false;
+        nextBitmap = centerBitmap;
+        needsAnotherFrame = false;
       }
 
-      // Draw ONE crisp opaque frame — skip redundant fillRect & skip if bitmap unchanged
       if (nextBitmap && nextBitmap !== lastDrawnBitmap) {
         ctx.drawImage(
           nextBitmap,
@@ -299,7 +380,7 @@ export default function CharacterCanvas({ onReadyChange }) {
         ctx.fillRect(0, 0, layout.vw, layout.vh);
       }
 
-      // Demand-driven loop: sleep at 0% CPU once settled, wake immediately on next pointer input
+      // Continue rAF loop ONLY when actively converging or transitioning to neutral; 0% CPU when idle
       if (needsAnotherFrame && isHeroVisible) {
         rafId = requestAnimationFrame(render);
       } else {
@@ -311,6 +392,18 @@ export default function CharacterCanvas({ onReadyChange }) {
       if (!rafId && !isCancelled && isHeroVisible) {
         rafId = requestAnimationFrame(render);
       }
+    };
+
+    const scheduleIdleReturn = () => {
+      clearIdleTimer();
+      idleTimerId = window.setTimeout(() => {
+        idleTimerId = 0;
+        if (isCancelled) return;
+        if (mode === 'tracking' && !inDeadzone) {
+          mode = 'returning';
+          wakeRenderLoop();
+        }
+      }, IDLE_DELAY_MS);
     };
 
     // Staged asynchronous bitmap preloader (center -> 8 compass anchors -> full 64 ring)
@@ -340,7 +433,6 @@ export default function CharacterCanvas({ onReadyChange }) {
 
     (async () => {
       try {
-        // Stage 1: Decode center eye-contact frame immediately for instant first paint
         const centerBmp = await decodeFrameBitmap(
           `/frames/center.webp?v=${CACHE_REV}`,
           signal
@@ -354,7 +446,6 @@ export default function CharacterCanvas({ onReadyChange }) {
         recordProgress();
         wakeRenderLoop();
 
-        // Stage 2: Decode directional frames in bounded worker batches of 8
         const BATCH_SIZE = 8;
         for (let start = 0; start < PRIORITY_INDICES.length; start += BATCH_SIZE) {
           if (isCancelled) return;
@@ -374,7 +465,7 @@ export default function CharacterCanvas({ onReadyChange }) {
                 allocatedBitmaps.push(bmp);
                 assignFrameSlots(canonicalIdx, bmp);
               } catch {
-                // Ignore individual aborted/failed fetch
+                // Ignore aborted fetch
               } finally {
                 recordProgress();
               }
@@ -387,30 +478,60 @@ export default function CharacterCanvas({ onReadyChange }) {
       }
     })();
 
-    const handlePointerMove = (e) => {
-      pointer.x = e.clientX;
-      pointer.y = e.clientY;
+    const onPointerInput = (clientX, clientY) => {
+      if (pointer.hasMoved && mode === 'neutral' && !inDeadzone) {
+        const moveDx = clientX - pointer.lastActiveX;
+        const moveDy = clientY - pointer.lastActiveY;
+        if (moveDx * moveDx + moveDy * moveDy < WAKE_MOVE_THRESHOLD_SQ) {
+          return;
+        }
+      }
+
+      pointer.x = clientX;
+      pointer.y = clientY;
+      pointer.lastActiveX = clientX;
+      pointer.lastActiveY = clientY;
+      pointer.lastMoveTime = performance.now();
       pointer.hasMoved = true;
+
+      if (mode === 'returning') {
+        // Seamlessly reverse from current mid-return angle back toward new cursor target
+        mode = 'tracking';
+        angleInitialized = true;
+      } else if (mode === 'neutral') {
+        mode = 'tracking';
+        angleInitialized = false;
+      }
+
+      scheduleIdleReturn();
       wakeRenderLoop();
+    };
+
+    const handlePointerMove = (e) => {
+      onPointerInput(e.clientX, e.clientY);
     };
 
     const handleTouchMove = (e) => {
       if (e.touches && e.touches.length > 0) {
-        pointer.x = e.touches[0].clientX;
-        pointer.y = e.touches[0].clientY;
-        pointer.hasMoved = true;
-        wakeRenderLoop();
+        onPointerInput(e.touches[0].clientX, e.touches[0].clientY);
       }
     };
 
     const handleMouseLeave = () => {
-      pointer.hasMoved = false;
+      clearIdleTimer();
+      if (mode === 'tracking' && !inDeadzone) {
+        // Smoothly glide back to neutral instead of snapping when cursor exits window
+        mode = 'returning';
+      } else {
+        pointer.hasMoved = false;
+        mode = 'neutral';
+      }
       wakeRenderLoop();
     };
 
     const handleScroll = () => {
       layout.scrollY = window.scrollY;
-      if (isHeroVisible && pointer.hasMoved) {
+      if (isHeroVisible && mode === 'tracking') {
         wakeRenderLoop();
       }
     };
@@ -442,10 +563,14 @@ export default function CharacterCanvas({ onReadyChange }) {
               isHeroVisible = entry.isIntersecting;
               if (isHeroVisible) {
                 wakeRenderLoop();
-              } else if (rafId) {
-                cancelAnimationFrame(rafId);
-                rafId = 0;
-                lastTime = 0;
+              } else {
+                if (rafId) {
+                  cancelAnimationFrame(rafId);
+                  rafId = 0;
+                  lastTime = 0;
+                }
+                clearIdleTimer();
+                mode = 'neutral';
               }
             },
             { threshold: 0.01 }
@@ -465,6 +590,7 @@ export default function CharacterCanvas({ onReadyChange }) {
     return () => {
       isCancelled = true;
       abortController.abort();
+      clearIdleTimer();
       if (rafId) cancelAnimationFrame(rafId);
       resizeObserver?.disconnect();
       intersectionObserver?.disconnect();
@@ -474,7 +600,6 @@ export default function CharacterCanvas({ onReadyChange }) {
       window.removeEventListener('resize', handleWindowResize);
       document.removeEventListener('mouseleave', handleMouseLeave);
 
-      // Explicitly release GPU ImageBitmap memory
       for (const bmp of allocatedBitmaps) {
         bmp?.close?.();
       }
